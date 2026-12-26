@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head"><h1>Transactions</h1></div>
 <details class="filter-details fold" open data-mobile-closed>
-<summary>Filters: {{ year }}{% if month %} · {{ months[month - 1] }}{% endif %}{% if main %} · {{ main|capitalize }}{% if sub %} › {{ sub|capitalize }}{% endif %}{% endif %}{% if origin %} · {{ origin }}{% endif %}{% if q %} · “{{ q }}”{% endif %}</summary>
+<summary>Filters: {{ year }}{% if month %} · {{ months[month - 1] }}{% endif %}{% if main %} · {{ main|capitalize }}{% endif %}{% if sub %}{{ " › " if main else " · " }}{{ sub|capitalize }}{% endif %}{% if origin %} · {{ origin }}{% endif %}{% if q %} · “{{ q }}”{% endif %}</summary>
 <form method="get" class="filters">
   <label>Year
     <select name="year">{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
@@ -16,13 +16,18 @@
     </select>
   </label>
   <label>Category
-    <select name="category">
+    <select name="category" id="filter-category">
       <option value="">All</option>
       {% for m, cats in groups %}<option value="{{ m }}" {% if main == m %}selected{% endif %}>{{ m|capitalize }}</option>{% endfor %}
       <option value="uncategorized" {% if main == 'uncategorized' %}selected{% endif %}>Uncategorized</option>
     </select>
   </label>
-  {% if sub %}<input type="hidden" name="sub" value="{{ sub }}">{% endif %}
+  <label>Sub-category
+    <select name="sub" id="filter-sub" {% if main == 'uncategorized' %}disabled{% endif %}>
+      <option value="">All</option>
+      {% for s in sub_choices.get(main or '', []) %}<option value="{{ s }}" {% if sub == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+    </select>
+  </label>
   <label>Origin
     <select name="origin">
       <option value="">All</option>
@@ -39,7 +44,6 @@
   <button type="submit">Filter</button>
 </form>
 </details>
-{% if sub %}<p class="hint">Sub-category: <strong>{{ sub }}</strong> · <a href="{{ url_for('transactions', account_id=account.id, year=year, month=month or '', category=main) }}">show whole category</a></p>{% endif %}
 
 <p class="summary">{{ rows|length }} transactions · sum {{ amount(total) }}</p>
 
@@ -63,4 +67,21 @@
   </tbody>
 </table>
 </div>
+<script type="application/json" id="sub-choices">{{ sub_choices|tojson }}</script>
+<script>
+(function () {
+  // Offer only the chosen category's sub-categories; keep the choice if it still exists.
+  const choices = JSON.parse(document.getElementById("sub-choices").textContent);
+  const category = document.getElementById("filter-category");
+  const sub = document.getElementById("filter-sub");
+  category.addEventListener("change", () => {
+    const chosen = sub.value;
+    const names = choices[category.value] || [];
+    sub.length = 1;  // "All"
+    names.forEach((s) => sub.add(new Option(s.charAt(0).toUpperCase() + s.slice(1), s)));
+    sub.value = names.includes(chosen) ? chosen : "";
+    sub.disabled = category.value === "uncategorized";
+  });
+})();
+</script>
 {% endblock %}

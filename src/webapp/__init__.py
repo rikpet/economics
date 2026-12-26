@@ -435,10 +435,20 @@ def create_app(database_path: str, on_change: Callable[[], None] | None = None,
             start, end = datetime(year, 1, 1), datetime(year, 12, 31)
 
         uncategorized = main == "uncategorized"
+        if uncategorized:
+            sub = None
+        groups = category_choices(account_id)
+        # The sub-categories to choose from per main category; "" (all) has every name once.
+        sub_choices = {m: [c.sub_category for c in cats] for m, cats in groups}
+        sub_choices[""] = sorted({s for subs in sub_choices.values() for s in subs})
+        # Links can name a category that has been removed; keep it visible in the filter.
+        if sub and sub not in sub_choices.setdefault(main or "", []):
+            sub_choices[main or ""].append(sub)
+
         rows = db.get_transactions(
             dbp(), account_id, start, end,
             [main] if main and not uncategorized else None,
-            [sub] if sub and not uncategorized else None,
+            [sub] if sub else None,
             origin, search,
         )
         if uncategorized:
@@ -453,7 +463,7 @@ def create_app(database_path: str, on_change: Callable[[], None] | None = None,
         return render_template(
             "transactions.html", rows=rows, year=year, years=years, month=month,
             main=main, sub=sub, origin=origin, q=search, sort=request.args.get("sort", "desc"),
-            origins=db.get_origins(dbp(), account_id), groups=category_choices(account_id),
+            origins=db.get_origins(dbp(), account_id), groups=groups, sub_choices=sub_choices,
             total=sum(t.amount for t in rows),
         )
 

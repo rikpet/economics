@@ -102,6 +102,35 @@ def test_import_classify_and_budget(client, path, changes):
     assert 'PANT' in html
 
 
+def test_filter_transactions_on_sub_category(client, path):
+    for issuer, main, sub in (('TESTMAT', 'mat', 'butik'), ('TESTLUNCH', 'mat', 'testlunch'),
+                              ('TESTBIL', 'testbil', 'butik'), ('TESTOKÄND', None, None)):
+        if main and (main, sub) != ('mat', 'butik'):
+            db.add_category(path, 1, main, sub)
+        db.insert_transaction(path, 1, Transaction('2025-01-01', issuer, -1.0, 'SEB', main, sub))
+
+    def listed(query):
+        html = client.get(f'/1/transactions?year=2025&{query}').get_data(as_text=True)
+        select = re.search(r'<select name="sub".*?</select>', html, re.S).group(0)
+        return set(re.findall(r'c-issuer">([^<]+)', html)), select
+
+    issuers, select = listed('category=mat&sub=butik')
+    assert issuers == {'TESTMAT'}
+    assert '<option value="butik" selected>' in select and 'value="testlunch"' in select
+
+    issuers, select = listed('category=testbil&sub=')
+    assert issuers == {'TESTBIL'} and 'value="testlunch"' not in select
+
+    issuers, select = listed('category=&sub=butik')  # the same name in every category
+    assert issuers == {'TESTMAT', 'TESTBIL'} and select.count('value="butik"') == 1
+
+    issuers, select = listed('category=uncategorized&sub=butik')
+    assert issuers == {'TESTOKÄND'} and 'disabled' in select
+
+    issuers, select = listed('category=borttagen&sub=gammal')  # a removed category
+    assert issuers == set() and '<option value="gammal" selected>' in select
+
+
 def test_classify_rejects_category_from_other_account(client, path):
     family = db.create_account(path, 'Familj', 'family')
     db.insert_transaction(path, family, Transaction('2025-01-01', 'ICA', -1.0, 'SEB'))

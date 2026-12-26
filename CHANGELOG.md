@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.0
+
+- Transactions can be filtered on **sub-category**. Choose a category first to see only its
+  sub-categories, or leave it on *All* to find a sub-category by name in every category.
+
 ## 3.0.0
 
 - The app is now for one household with two accounts: **Familj** and **Rikard**. The
